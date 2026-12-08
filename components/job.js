@@ -96,7 +96,7 @@ class Job {
 	constructor(creds, opts = {}) {
 		// ? credentials
 		// Allow empty credentials for dry runs and data transformation operations
-		const allowEmptyCredentials = opts.dryRun || opts.writeToFile || opts.fixData;
+		const allowEmptyCredentials = opts.dryRun || opts.writeToFile || opts.fixData || opts.destinationOnly;
 		if (!creds && !allowEmptyCredentials) throw new Error('no credentials provided!');
 
 		// Use empty object if allowed without creds
@@ -315,8 +315,11 @@ class Job {
 		this.dedupe = u.isNil(opts.dedupe) ? false : opts.dedupe; //remove duplicate records
 		this.createProfiles = u.isNil(opts.createProfiles) ? false : opts.createProfiles; //remove duplicate records
 		this.dryRun = u.isNil(opts.dryRun) ? false : opts.dryRun; //don't actually send data
+		this.writeToFile = u.isNil(opts.writeToFile) ? false : opts.writeToFile; //write to file instead of sending
+		this.destination = opts.destination || null; //path to write output (local file or gs://bucket/path or s3://bucket/path)
+		this.destinationOnly = u.isNil(opts.destinationOnly) ? false : opts.destinationOnly; //skip Mixpanel, only write to destination
 
-		/** @type {string} resolved authentication info - MUST be set after dryRun to allow empty auth for previews */
+		/** @type {string} resolved authentication info - MUST be set after dryRun, writeToFile, destinationOnly and fixData: each lets auth be empty */
 		this.auth = this.resolveProjInfo();
 
 		this.http2 = u.isNil(opts.http2) ? false : opts.http2; //use http2
@@ -327,7 +330,6 @@ class Job {
 		this.shouldAddTags = false;
 		this.shouldApplyAliases = false;
 		this.shouldCreateInsertId = false;
-		this.writeToFile = u.isNil(opts.writeToFile) ? false : opts.writeToFile; //write to file instead of sending
 		this.outputFilePath = opts.outputFilePath || './mixpanel-transform.json'; //where to write the file
 		this.skipWriteToDisk = u.isNil(opts.skipWriteToDisk) ? false : opts.skipWriteToDisk; //don't write to disk
 		this.keepBadRecords = u.isNil(opts.keepBadRecords) ? false : opts.keepBadRecords; //keep bad records (disabled by default to prevent memory leaks)
@@ -353,9 +355,7 @@ class Job {
 		this.cloudRetryBackoffMs = u.isNil(opts.cloudRetryBackoffMs) ? 1000 : opts.cloudRetryBackoffMs; //base backoff for cloud open-retry + resume attempts
 		this.cloudStreamCallback = opts.cloudStreamCallback || null; //optional callback for cloud stream lifecycle events (stall/resume-attempt/resume-success/resume-fail/file-skip-missing/open-retry)
 
-		// ? destination options for writing output
-		this.destination = opts.destination || null; //path to write output (local file or gs://bucket/path or s3://bucket/path)
-		this.destinationOnly = u.isNil(opts.destinationOnly) ? false : opts.destinationOnly; //skip Mixpanel, only write to destination
+		// ? pipeline shape options (destination / destinationOnly are set above, before resolveProjInfo)
 		this.fastMode = u.isNil(opts.fastMode) ? false : opts.fastMode; //skip all transformations for pre-processed data
 		this.filterMixpanelNoise = u.isNil(opts.filterMixpanelNoise) ? true : opts.filterMixpanelNoise; //delete Mixpanel-internal keys that hide events (events only)
 
@@ -984,7 +984,7 @@ class Job {
 		}
 
 		// Allow empty auth for dry runs and data transformation operations
-		if (this.dryRun || this.writeToFile || this.fixData) {
+		if (this.dryRun || this.writeToFile || this.fixData || this.destinationOnly) {
 			return '';
 		}
 

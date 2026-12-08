@@ -1085,20 +1085,10 @@ function csvStreamer(filePath, jobConfig, isGzipped = false) {
 	});
 	const transformer = new stream.Transform({
 		objectMode: true, highWaterMark: jobConfig.highWater, transform: (chunk, _encoding, callback) => {
-			// const { distinct_id = "", $insert_id = "", time = 0, event, ...props } = chunk;
-			// const mixpanelEvent = {
-			// 	event,
-			// 	properties: {
-			// 		distinct_id,
-			// 		$insert_id,
-			// 		time: dayjs.utc(time).valueOf(),
-			// 		...props
-			// 	}
-			// };
-			// if (!distinct_id) delete mixpanelEvent.properties.distinct_id;
-			// if (!$insert_id) delete mixpanelEvent.properties.$insert_id;
-			// if (!time) delete mixpanelEvent.properties.time;
-			// callback(null, mixpanelEvent);
+			// rows stay flat in EVERY csv reader (local streamed, local in-memory, GCS, S3): a row is
+			// shaped into {event, properties} by fixData or a transform, never by the reader. the readers
+			// used to disagree: the others nested rows and ran dayjs.utc() on `time`, which reads an
+			// epoch string such as "1682697615" as a date pattern (-8903034000000, the year 1687).
 			callback(null, chunk);
 		}
 	});
@@ -1128,22 +1118,8 @@ async function csvMemory(filePath, jobConfig) {
 		}
 
 	});
-	const data = csvParser.data.map((chunk) => {
-		const { distinct_id = "", $insert_id = "", time = 0, event, ...props } = chunk;
-		const mixpanelEvent = {
-			event,
-			properties: {
-				distinct_id,
-				$insert_id,
-				time: dayjs.utc(time).valueOf(),
-				...props
-			}
-		};
-		if (!distinct_id) delete mixpanelEvent.properties.distinct_id;
-		if (!$insert_id) delete mixpanelEvent.properties.$insert_id;
-		if (!time) delete mixpanelEvent.properties.time;
-		return mixpanelEvent;
-	});
+	// rows stay flat, as in every CSV reader (see csvStreamer); fixData / a transform shapes them
+	const data = csvParser.data;
 	return stream.Readable.from(data, { objectMode: true, highWaterMark: jobConfig.highWater });
 
 }
@@ -1656,35 +1632,10 @@ async function createGCSCSVStream(gcsPath, job) {
 			}
 		});
 
-		// Transform to Mixpanel event format (same as local csvStreamer)
-		const transformer = new stream.Transform({
-			objectMode: true,
-			highWaterMark: job.highWater,
-			transform: (chunk, _encoding, callback) => {
-				try {
-					const { distinct_id = "", $insert_id = "", time = 0, event, ...props } = chunk;
-					const mixpanelEvent = {
-						event,
-						properties: {
-							distinct_id,
-							$insert_id,
-							time: dayjs.utc(time).valueOf(),
-							...props
-						}
-					};
-					if (!distinct_id) delete mixpanelEvent.properties.distinct_id;
-					if (!$insert_id) delete mixpanelEvent.properties.$insert_id;
-					if (!time) delete mixpanelEvent.properties.time;
+		// Rows pass through flat, as in every CSV reader (see csvStreamer); fixData / a transform shapes them
 
-					callback(null, mixpanelEvent);
-				} catch (error) {
-					callback(error);
-				}
-			}
-		});
-
-		// Compose Source -> CSV Parser -> Transform with error propagation + cleanup
-		const out = wireCloudPipeline([...leadingStages, csvParser, transformer]);
+		// Compose Source -> CSV Parser with error propagation + cleanup
+		const out = wireCloudPipeline([...leadingStages, csvParser]);
 
 		// In throttled mode the GCS source sits outside the pipeline; forward its
 		// failures so a reset/stall fails the returned stream instead of hanging,
@@ -2213,31 +2164,10 @@ async function createS3CSVStream(s3Path, job) {
 			}
 		});
 
-		// Transform to Mixpanel event format (same as local csvStreamer)
-		const transformer = new stream.Transform({
-			objectMode: true,
-			highWaterMark: job.highWater,
-			transform: (chunk, _encoding, callback) => {
-				const { distinct_id = "", $insert_id = "", time = 0, event, ...props } = chunk;
-				const mixpanelEvent = {
-					event,
-					properties: {
-						distinct_id,
-						$insert_id,
-						time: dayjs.utc(time).valueOf(),
-						...props
-					}
-				};
-				if (!distinct_id) delete mixpanelEvent.properties.distinct_id;
-				if (!$insert_id) delete mixpanelEvent.properties.$insert_id;
-				if (!time) delete mixpanelEvent.properties.time;
+		// Rows pass through flat, as in every CSV reader (see csvStreamer); fixData / a transform shapes them
 
-				callback(null, mixpanelEvent);
-			}
-		});
-
-		// Compose S3 Stream -> CSV Parser -> Transform with error propagation + cleanup
-		return wireCloudPipeline([...leadingStages, csvParser, transformer]);
+		// Compose S3 Stream -> CSV Parser with error propagation + cleanup
+		return wireCloudPipeline([...leadingStages, csvParser]);
 
 	} catch (error) {
 		const wrapped = new Error(`Error creating S3 CSV stream: ${error.message}`);

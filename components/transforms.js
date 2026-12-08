@@ -246,6 +246,10 @@ function ezTransforms(job) {
 			) {
 				record.properties.time = dayjs.utc(record.properties.time).valueOf();
 			}
+			// 2c. An epoch string (every CSV cell is a string) becomes a number; /import takes seconds or ms
+			else if (typeof record.properties.time === 'string' && record.properties.time.trim() !== '') {
+				record.properties.time = Number(record.properties.time);
+			}
 
 			// 3. Add $insert_id if missing
 			if (!record.properties.$insert_id) {
@@ -969,6 +973,10 @@ function fixTime() {
 			if (record?.properties?.time) {
 				if (record.properties.time && Number.isNaN(Number(record.properties.time))) {
 					record.properties.time = dayjs.utc(record.properties.time).valueOf();
+				}
+				// an epoch string (every CSV cell is a string) becomes a number; /import takes seconds or ms
+				else if (typeof record.properties.time === 'string' && record.properties.time.trim() !== '') {
+					record.properties.time = Number(record.properties.time);
 				}
 			}
 

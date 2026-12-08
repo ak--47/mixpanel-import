@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.7.4
+
+Counts and record shape changed. No data sent to Mixpanel changed.
+
+### Fixed
+
+- **Event and SCD batches that `/import` rejects whole now count as `failed`.** A 401 (bad or
+  wrong-region token), a 5xx or network error after the retries run out, or a body that is not
+  JSON used to add 0 to `success` and 0 to `failed`. Each response now accounts for its whole
+  batch: `failed += failed_records + (batch - num_records_imported - failed_records)`. A
+  non-strict 200 that imports fewer records than it was sent counts the gap the same way. For
+  every event/SCD import, `success + failed` equals the records sent in batches. The cause goes
+  into `errors`. **Callers that read `failed === 0` as "all good" now see real failures.** Both
+  transports share one helper.
+- **`destinationOnly` needs no credential.** An event job with `destinationOnly: true` threw
+  `No valid authentication method found`. A `destination` is still required.
+- **`destinationOnly` counts each written record as `success`.** It reported `success: 0`.
+- **Every CSV reader passes rows through flat.** Local in-memory, `gs://` and `s3://` CSV readers
+  nested each row into `{event, properties}` and parsed `time` with dayjs, which turned an epoch
+  string such as `"1682697615"` into `-8903034000000` (the year 1687). The local streamed reader
+  (the default for local files) left rows flat. All four readers now leave rows flat. `fixData`
+  shapes them. **Behaviour change for `gs://`, `s3://` and in-memory CSV:** a `transformFunc`
+  now gets the flat row, and an event CSV needs `fixData: true` (or a transform) to become a
+  valid event.
+- `fixData` and `fixTime` turn an epoch `time` string into a number. They left it a string.
+
 ## 3.7.3
 
 ### Changed

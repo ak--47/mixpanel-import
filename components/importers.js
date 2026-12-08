@@ -91,6 +91,44 @@ async function destroy() {
 
 /** @typedef {import('./job')} JobConfig */
 
+/**
+ * account for a whole /import batch (recordType 'event' and 'scd') from its one response.
+ *
+ * /import reports a batch through two fields: `num_records_imported` and `failed_records`. a
+ * response that rejects the WHOLE batch carries neither (401 bad/wrong-region token, 5xx or
+ * network error after retries, a body that is not JSON), and a non-strict 200 may report fewer
+ * imported records than were sent. counting only those two fields lost every such record from
+ * both success and failed. here each response accounts for its whole batch:
+ *   success += imported;  failed += rejected + max(batch - imported - rejected, 0)
+ * so for every event/SCD import, success + failed === records sent in batches.
+ *
+ * both transports call this, so their arithmetic cannot drift apart. it uses the batch this
+ * response belongs to, never job.lastBatchLength (overwritten by concurrent workers).
+ * @param  {JobConfig} job
+ * @param  {Object[]} batch the batch this response belongs to
+ * @param  {any} res parsed response body, or an error-shaped object
+ * @param  {boolean} success the transport's verdict for this response
+ * @param  {number|string} [httpStatus] final HTTP status, when the transport has one
+ */
+function countImportBatch(job, batch, res, success, httpStatus) {
+	const batchLength = Array.isArray(batch) ? batch.length : 0;
+	const imported = res?.num_records_imported || 0;
+	const rejected = res?.failed_records?.length || 0;
+	const unaccounted = Math.max(batchLength - imported - rejected, 0);
+	job.success += imported;
+	job.failed += rejected + unaccounted;
+	if (!unaccounted) return;
+
+	// job.store() already counts res.error for a failed, unabridged response with no
+	// failed_records (the transports pass it { error: res.error }); do not count it twice
+	const storeCountsIt = !success && !job.abridged && !rejected && !!res?.error;
+	if (storeCountsIt) return;
+	const message = res?.error || res?.message ||
+		`${unaccounted} records not confirmed by /import (HTTP ${res?.code || httpStatus || 'unknown'})`;
+	if (!job.errors[message]) job.errors[message] = 0;
+	job.errors[message]++;
+}
+
 
 
 
@@ -190,15 +228,17 @@ async function flushToMixpanel(batch, job) {
 		// @ts-ignore
 		if (job.project && !job.secret) options.searchParams.project_id = job.project;
 
-		let res, success;
+		let res, success, httpStatus;
 		try {
 			// @ts-ignore
-			const { body } = await got(options);
+			const { body, statusCode } = await got(options);
+			httpStatus = statusCode;
 			res = JSON.parse(body);
 			success = true;
 		}
 
 		catch (e) {
+			httpStatus = e?.response?.statusCode;
 			if (u.isJSONStr(e?.response?.body)) {
 				res = JSON.parse(e.response.body);
 			}
@@ -219,8 +259,7 @@ async function flushToMixpanel(batch, job) {
 		}
 
 		if (job.recordType === 'event' || job.recordType === "scd") {
-			job.success += res.num_records_imported || 0;
-			job.failed += res?.failed_records?.length || 0;
+			countImportBatch(job, batch, res, success, httpStatus);
 			if (!job.abridged && res?.failed_records?.length) {
 				for (const error of res.failed_records) {
 					const { index, message } = error;
@@ -376,7 +415,7 @@ async function flushToMixpanelWithUndici(batch, job) {
 
 		let retryCount = 0;
 		let lastError;
-		let res, success = false;
+		let res, success = false, httpStatus;
 
 		// Retry loop
 		while (retryCount <= retryConfig.maxRetries) {
@@ -391,6 +430,7 @@ async function flushToMixpanelWithUndici(batch, job) {
 					// Note: throwOnError is not valid for pool.request(), only for global request()
 				});
 
+				httpStatus = response.statusCode;
 				// Read response body
 				const responseBody = await response.body.text();
 
@@ -484,8 +524,7 @@ async function flushToMixpanelWithUndici(batch, job) {
 
 		// Update job stats based on record type (same logic as original)
 		if (job.recordType === 'event' || job.recordType === "scd") {
-			job.success += res.num_records_imported || 0;
-			job.failed += res?.failed_records?.length || 0;
+			countImportBatch(job, batch, res, success, httpStatus);
 			if (res?.failed_records?.length) {
 				for (const error of res.failed_records) {
 					const { index, message } = error;

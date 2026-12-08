@@ -922,7 +922,8 @@ declare namespace main {
     destination?: string;
 
     /**
-     * Skip Mixpanel and only write to destination
+     * Skip Mixpanel and only write to destination. Needs no credential, since nothing is sent.
+     * Each record written counts in `success`.
      * @default false
      * @example
      * { destinationOnly: true, destination: "./output.jsonl" }
@@ -1319,11 +1320,12 @@ declare namespace main {
      */
     recordType: RecordType;
     /**
-     * - num records successfully imported
+     * - num records successfully imported (with `destinationOnly`: num records written)
      */
     success: number;
     /**
-     * - num of records failed to import
+     * - num of records failed to import. For events/SCD this includes every record in a batch
+     *   that /import rejected whole or did not confirm, so success + failed === records sent
      */
     failed: number;
     /**
