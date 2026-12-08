@@ -699,7 +699,11 @@ async function corePipeline(stream, job, toNodeStream = false) {
 					highWaterMark: job.highWater,
 					transform(record, encoding, callback) {
 						// Write single record to destination (not batched)
-						if (!destinationStream.write(record)) {
+						// destinationOnly: a record handed to the destination is this mode's success; nothing
+						// else counts it (createLogger never folds the response's success into job.success)
+						const accepted = destinationStream.write(record);
+						job.success++;
+						if (!accepted) {
 							// Handle backpressure
 							destinationStream.once('drain', () => {
 								const response = { success: 1, failed: 0 };
@@ -776,7 +780,11 @@ async function corePipeline(stream, job, toNodeStream = false) {
 					highWaterMark: job.highWater,
 					transform(record, encoding, callback) {
 						// Write single record to destination (not batched)
-						if (!destinationStream.write(record)) {
+						// destinationOnly: a record handed to the destination is this mode's success; nothing
+						// else counts it (createLogger never folds the response's success into job.success)
+						const accepted = destinationStream.write(record);
+						job.success++;
+						if (!accepted) {
 							// Handle backpressure
 							destinationStream.once('drain', () => {
 								const response = { success: 1, failed: 0 };
