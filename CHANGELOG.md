@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.7.5
+
+Security cleanup. No library behavior changed.
+
+### Removed
+
+- **Hardcoded credentials in the web UI.** The "dev values" button in `ui/public/export.js`
+  filled a service account name and secret. The button in `ui/public/import.js` filled a project
+  token. Both shipped in the npm package. Both values are removed. The service account secret was
+  already revoked.
+  Enter credentials by hand.
+- `plans/` is no longer tracked in git. It stays local only.
+
 ## 3.7.4
 
 Counts and record shape changed. No data sent to Mixpanel changed.

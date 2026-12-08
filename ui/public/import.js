@@ -305,11 +305,7 @@ class MixpanelImportUI {
 				gcsPathsInput.dispatchEvent(new Event('input'));
 			}
 
-			// Fill project token
-			const tokenInput = document.getElementById('token');
-			if (tokenInput) {
-				tokenInput.value = '921270447fc5f98015b04a1b95d23572';
-			}
+			// Credentials are never hardcoded: enter the project token by hand.
 
 			// Enable show progress
 			const showProgressCheckbox = document.getElementById('showProgress');

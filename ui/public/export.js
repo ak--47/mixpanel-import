@@ -226,17 +226,7 @@ class MixpanelExportUI {
 					projectInput.value = projectId;
 				}
 
-				// Service account
-				const acctInput = document.getElementById('acct');
-				if (acctInput) {
-					acctInput.value = 'REDACTED';
-				}
-
-				// Service account password
-				const passInput = document.getElementById('pass');
-				if (passInput) {
-					passInput.value = 'REDACTED';
-				}
+				// Credentials are never hardcoded: enter acct/pass by hand.
 
 				// Set GCS path with demo folder
 				const gcsPathInput = document.getElementById('gcsPath');
