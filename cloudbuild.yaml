@@ -36,6 +36,8 @@ steps:
       - '--min-instances=${_MIN_INSTANCES}'
       - '--port=8080'
       - '--no-use-http2'
+      # Runtime identity: own least-privilege account (docs/service-account.md).
+      - '--service-account=etl-lte-prod-ak@${_PROJECT_ID}.iam.gserviceaccount.com'
       - '--set-env-vars=NODE_ENV=production'
       - '--update-secrets=SLACK_ALERT_WEBHOOK_URL=fde-slack-alert-webhook:latest'
 
