@@ -40,6 +40,8 @@ steps:
       - '--service-account=etl-lte-prod-ak@${_PROJECT_ID}.iam.gserviceaccount.com'
       - '--set-env-vars=NODE_ENV=production'
       - '--update-secrets=SLACK_ALERT_WEBHOOK_URL=fde-slack-alert-webhook:latest'
+      # Fleet cost labels (Cerebros Fleet). --update-labels keeps any other labels on the service.
+      - '--update-labels=fleet-service=mixpanel-import,fleet-repo=mixpanel-import,fleet-sub=${_SERVICE_NAME}'
 
 # Substitution variables (defaults, can be overridden by deploy.sh)
 substitutions:
