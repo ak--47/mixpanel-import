@@ -3,7 +3,6 @@
 /* eslint-disable no-debugger */
 /* eslint-disable no-unused-vars */
 /* cSpell:disable */
-const _ = require("highland");
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
 dayjs.extend(utc);
@@ -37,7 +36,6 @@ const { UTCoffset,
 
 const { getEnvVars,
 	JsonlParser,
-	chunkForSize,
 	determineDataType,
 	existingStreamInterface,
 	itemStream,
@@ -1489,72 +1487,6 @@ describe("transforms", () => {
 });
 
 describe("parsers", () => {
-	const mockJobConfig = {
-		bytesPerBatch: 1000, // For example
-		recordsPerBatch: 5 // For example
-	};
-
-	test("chunk: drop items", done => {
-		const oversizedItem = { data: "a".repeat(1100) };
-		const generator = (push, next) => {
-			push(null, [oversizedItem]);
-			push(null, _.nil);
-		};
-		const stream = _(generator).consume(chunkForSize(mockJobConfig));
-
-		stream.toArray(data => {
-			expect(data.length).toBe(0);
-			done();
-		});
-	});
-
-	test("chunk: maxBatchSize", done => {
-		const normalItem = { data: "a".repeat(300) };
-		const generator = (push, next) => {
-			push(null, [normalItem, normalItem, normalItem, normalItem]);
-			push(null, _.nil);
-		};
-		const stream = _(generator).consume(chunkForSize(mockJobConfig));
-
-		stream.toArray(data => {
-			expect(data.length).toBe(2);
-			expect(data[0].length).toBe(3);
-			expect(data[1].length).toBe(1);
-			done();
-		});
-	});
-
-	test("chunk: maxBatchCount", done => {
-		const smallItem = { data: "a".repeat(10) };
-		const generator = (push, next) => {
-			push(null, Array(10).fill(smallItem));
-			push(null, _.nil);
-		};
-		const stream = _(generator).consume(chunkForSize(mockJobConfig));
-
-		stream.toArray(data => {
-			expect(data.length).toBe(2);
-			expect(data[0].length).toBe(5);
-			expect(data[1].length).toBe(5);
-			done();
-		});
-	});
-
-	// todo: handle errors...
-	// test("handle errors", done => {
-	// 	const errorMsg = "Test Error";
-	// 	const generator = (push, next) => {
-	// 		push(new Error(errorMsg));
-	// 		push(null, _.nil);
-	// 	};
-	// 	const stream = _(generator).consume(chunkForSize(mockJobConfig));
-
-	// 	stream.errors(err => {
-	// 		expect(err.message).toBe(errorMsg);
-	// 		done();
-	// 	});
-	// });
-
 	test("export: where", async () => {
 		const jobConfig = {
 			recordType: "export",
