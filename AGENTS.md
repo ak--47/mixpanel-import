@@ -34,9 +34,10 @@ Deeper references, kept out of this file on purpose:
 | `npm test` | Jest in **watch** mode |
 | `npm run coverage` | Jest with coverage, opens the HTML report |
 | `npm run lint` | ESLint (`.eslintrc.json`) |
+| `npm run lint:oxlint` | oxlint (`oxlint.config.mts`) |
 | `npm run typecheck` | `tsc` against `index.d.ts` + JSDoc |
-| `npm run validate` | typecheck + lint |
-| `npm run cli:test` | CLI smoke test against `./testData/moarEvents.json` |
+| `npm run validate` | typecheck + lint + memory cap check (`scripts/check-memory-cap.mjs`) |
+| `npm run cli:test` | CLI smoke test against `./testData/moarEvents.json`. `testData/` is gitignored, so a fresh clone lacks that file; `npm run generate` writes `./testData/someTestData.json`, not `moarEvents.json` |
 | `npm run cli:help` | Print CLI options |
 | `npm run generate` | Fake data into `./testData/` via `components/fakeData.js` |
 | `npm run benchmark` | Performance suite in `benchmarks/` |
@@ -181,7 +182,7 @@ need it, since `index.js` force-exits on completion.
 
 `index.d.ts` is the source of truth for the `Options` type. Frequently touched:
 
-- `recordType` — 17 values, not 4. Ingest: `event`, `user`, `group`, `table`. Export/ops: `export`,
+- `recordType` — not just the 4 ingest types; `RecordType` in `index.d.ts` is the full list. Ingest: `event`, `user`, `group`, `table`. Export/ops: `export`,
   `profile-export`, `profile-delete`, `group-export`, `group-delete`, `scd`, `annotations`,
   `get-annotations`, `delete-annotations`. Round-trip: `export-import-event`,
   `export-import-profile`, `export-import-group` (rewritten to `event`/`user`/`group` in `parsers.js`).
@@ -222,3 +223,25 @@ Jest, config in `jest.config.json`. `npm test` runs in watch mode.
 | `tests/identity-graph.test.js`, `identity-replay.test.js`, `identity-replay-pipeline.test.js` | identityReplay: graph module, stage semantics, full-pipeline integration (all local, no network) |
 | `tests/sanity.test.js`, `jsdocTests.js` | Smoke tests and JSDoc examples |
 | `tests/int.optional.test.js` | Live-API integration — despite the name it matches `testMatch` and runs with the rest; needs a `.env` (format documented at the top of the file) |
+
+## Memory
+
+**[MEMORY.md](MEMORY.md)** at the repo root is the running log of
+shipped work and decisions. Newest first. Read it before you change
+behavior that a past decision set, or when a task refers to earlier
+work. Update it every time you ship: what shipped, what was decided,
+what broke and how it was fixed. Open `memory-archive/` only when a
+task needs history older than the live file.
+
+**MEMORY.md is capped at 5,000 words, and an entry is an index, not a
+record** — date, what shipped or was decided, and a link to the spec,
+deliverable, or plan carrying the real detail. Every agent that reads
+it pays for its size, so a long entry means something didn't get
+written into the right file. When the file passes 5,000 words, sweep
+it: promote anything durable out of the entries about to leave, then
+move whole entries verbatim, oldest first, into
+`memory-archive/YYYY-MM.md`. Archived entries are never edited or
+rewritten — history moves, it doesn't get summarised. `MEMORY.md` is
+version-controlled: never put secrets, tokens, or customer data in it.
+
+`scripts/check-memory-cap.mjs` enforces the cap; it runs in `npm run validate`.
