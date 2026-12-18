@@ -1,5 +1,3 @@
-// $ parsers
-const { chunkForSize } = require("./parsers.js");
 const u = require('ak-tools');
 
 // $ native node streams
