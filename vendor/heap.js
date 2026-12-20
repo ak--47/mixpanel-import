@@ -23,7 +23,7 @@ const { exportProfiles } = require('../components/exporters.js');
 async function getDeviceIdMap(secret) {
 
 	// download all the heap user profiles, from mixpanel
-	/** @type {import('mixpanel-import').Creds} */
+	/** @type {import('../index').Creds} */
 	const creds = {
 		secret: secret || "your-secret",
 	};

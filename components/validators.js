@@ -6,7 +6,7 @@ dayjs.extend(utc);
 const got = require('got');
 const fs = require('fs');
 const { Storage } = require('@google-cloud/storage');
-const StreamArray = require('stream-json/streamers/StreamArray');
+const { jsonArrayParser } = require('./json-array.js');
 const readline = require('readline');
 
 /** @typedef {import('./job')} JobConfig */
@@ -292,7 +292,7 @@ async function loadGCSFile(gcsPath, isJson) {
 	if (firstChunk.startsWith('[')) {
 		// JSON array format
 		return new Promise((resolve, reject) => {
-			const jsonStream = StreamArray.withParser();
+			const jsonStream = jsonArrayParser();
 			processStream
 				.pipe(jsonStream)
 				.on('data', (item) => {
@@ -384,7 +384,7 @@ async function loadLocalFile(filePath, isJson) {
 	if (firstChunk.startsWith('[')) {
 		// JSON array format
 		return new Promise((resolve, reject) => {
-			const jsonStream = StreamArray.withParser();
+			const jsonStream = jsonArrayParser();
 			stream
 				.pipe(jsonStream)
 				.on('data', (item) => {

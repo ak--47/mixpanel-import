@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require("os");
 // Highland.js removed - using native streams
 const { pick } = require('underscore');
-const StreamArray = require('stream-json/streamers/StreamArray');
+const { jsonArrayParser } = require('./json-array.js');
 const JsonlParser = require('./jsonl');
 const u = require('ak-tools');
 const dayjs = require('dayjs');
@@ -814,7 +814,7 @@ function createEnsureNewlineTransform() {
 function itemStream(filePath, type = "jsonl", job, isGzipped = false) {
 	let stream;
 	let parsedStream;
-	const parser = type === "jsonl" ? JsonlParser.parser : StreamArray.withParser;
+	const parser = type === "jsonl" ? JsonlParser.parser : jsonArrayParser;
 	const streamOpts = {
 		highWaterMark: job.highWater,
 		autoClose: true,
@@ -2593,7 +2593,7 @@ module.exports = {
 	determineDataType,
 	prescanDeletes,
 	existingStreamInterface,
-	StreamArray,
+	jsonArrayParser,
 	itemStream,
 	getEnvVars,
 	analyzeFileFormat,

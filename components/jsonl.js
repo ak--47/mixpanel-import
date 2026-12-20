@@ -1,6 +1,56 @@
 // @ts-nocheck
-const Utf8Stream = require('stream-json/utils/Utf8Stream');
-// ? outstanding PR: https://github.com/uhop/stream-json/pull/140
+const { Transform } = require('stream');
+const { StringDecoder } = require('string_decoder');
+
+// Local copy of stream-json 1.x utils/Utf8Stream (BSD-3-Clause, Eugene Lazutkin).
+// stream-json 3.x removed it and is ESM-only, so the JSONL path keeps its own base class
+// and never loads stream-json.
+class Utf8Stream extends Transform {
+	constructor(options) {
+		super(Object.assign({}, options, { writableObjectMode: false }));
+		this._buffer = '';
+	}
+
+	_transform(chunk, encoding, callback) {
+		if (typeof chunk == 'string') {
+			this._transform = this._transformString;
+		} else {
+			this._stringDecoder = new StringDecoder();
+			this._transform = this._transformBuffer;
+		}
+		this._transform(chunk, encoding, callback);
+	}
+
+	_transformBuffer(chunk, _, callback) {
+		this._buffer += this._stringDecoder.write(chunk);
+		this._processBuffer(callback);
+	}
+
+	_transformString(chunk, _, callback) {
+		this._buffer += chunk.toString();
+		this._processBuffer(callback);
+	}
+
+	_processBuffer(callback) {
+		if (this._buffer) {
+			this.push(this._buffer, 'utf8');
+			this._buffer = '';
+		}
+		callback(null);
+	}
+
+	_flushInput() {
+		if (this._stringDecoder) {
+			this._buffer += this._stringDecoder.end();
+		}
+	}
+
+	_flush(callback) {
+		this._flushInput();
+		this._processBuffer(callback);
+	}
+}
+
 class JsonlParser extends Utf8Stream {
 	static make(options) {
 		return new JsonlParser(options);

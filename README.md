@@ -21,7 +21,9 @@ if you do not:
 ```bash
 npx mixpanel-import --ui
 ```
-then open `http://localhost:3000` in your browser.
+then open `http://localhost:3000` in your browser. The UI listens on `127.0.0.1` only. It runs the
+transform code you give it, so only expose it to people you trust (set `HOST=0.0.0.0` to listen on
+all interfaces).
 
 This opens a browser-based interface where you can:
 - 📁 **Drag & drop files** or connect to **Google Cloud Storage** and **Amazon S3**
