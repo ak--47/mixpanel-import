@@ -6,6 +6,13 @@ static assets in [ui/public/](../ui/public/).
 **Start:** `npm start`, `node index.js --ui`, or `npx mixpanel-import --ui`.
 **Dev (nodemon):** `npm run ui:dev`.
 
+**Network and trust (3.8.0):** the server evals transform code, so anyone who can reach it can run
+code on the host. It listens on `127.0.0.1` unless `HOST` is set, `NODE_ENV=production`, or
+`K_SERVICE` is set (Cloud Run); those bind `0.0.0.0`. Production must sit behind IAP. Non-GET
+requests and WebSocket handshakes that a browser sends from another origin (`Sec-Fetch-Site` or
+`Origin`) get 403. Job ids from the client must match `job-<ms>-<base36>` or `export-<ms>-<base36>`
+before they are joined into a temp path.
+
 The `--ui` arm of [index.js](../index.js) deliberately installs **no** signal handlers, so
 `ui/server.js` owns its own graceful shutdown. See the process-global handler rule in
 [CLAUDE.md](../CLAUDE.md).

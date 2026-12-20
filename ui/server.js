@@ -66,8 +66,67 @@ const app = express();
 const server = createServer(app);
 const port = parseInt(process.env.PORT) || 3000;
 
-// WebSocket server
-const wss = new WebSocket.Server({ server });
+// WebSocket server. verifyClient refuses handshakes from other origins (cross-site WebSocket
+// hijacking): a job message carries transformCode, which this server evals.
+const wss = new WebSocket.Server({ server, verifyClient: ({ req }) => !isCrossOriginBrowserRequest(req) });
+
+/**
+ * True when a browser sent this request from a page on another origin.
+ * Browsers send Sec-Fetch-Site (modern) or Origin; non-browser clients (curl, scripts) send neither
+ * and are allowed. Used to stop any web page the user visits from driving this server: POST /job
+ * and the WebSocket eval transformCode, and the job routes delete directories.
+ * @param {import('http').IncomingMessage} req
+ * @returns {boolean}
+ */
+function isCrossOriginBrowserRequest(req) {
+	const site = req.headers['sec-fetch-site'];
+	if (site) return site !== 'same-origin' && site !== 'none';
+	const origin = req.headers.origin;
+	if (!origin) return false;
+	let originHost;
+	try {
+		originHost = new URL(origin).host;
+	} catch (_) {
+		return true;
+	}
+	const hosts = [req.headers.host, req.headers['x-forwarded-host']]
+		.filter(Boolean)
+		.flatMap(h => String(h).split(',').map(v => v.trim()));
+	return !hosts.includes(originHost);
+}
+
+// Field names whose values never go to logs (Cloud Logging in production).
+const SECRET_FIELD_PATTERN = /secret|pass|token|bearer|credential|api_?key|private_?key/i;
+
+/**
+ * Deep copy with secret-looking fields replaced by "<redacted>", for logging request payloads.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+function redactSecrets(value) {
+	if (Array.isArray(value)) return value.map(redactSecrets);
+	if (!value || typeof value !== 'object') return value;
+	/** @type {Record<string, unknown>} */
+	const out = {};
+	for (const [k, v] of Object.entries(value)) {
+		out[k] = SECRET_FIELD_PATTERN.test(k) && v ? '<redacted>' : redactSecrets(v);
+	}
+	return out;
+}
+
+// Job ids are server-generated (`job-<ms>-<base36>`, `export-<ms>-<base36>`; ui/public/import.js
+// makes the same shape), but routes and the WebSocket receive them from the client. Never join an
+// unchecked id into a path: `..%2F` would escape tmpDir, and callers rmSync the result recursively.
+const JOB_ID_PATTERN = /^(job|export)-\d+-[a-z0-9]+$/;
+
+/**
+ * @param {unknown} jobId
+ * @returns {string | null} the job's temp dir under tmpDir, or null when jobId is not a valid job id
+ */
+function jobTmpDirFor(jobId) {
+	if (typeof jobId !== 'string' || !JOB_ID_PATTERN.test(jobId)) return null;
+	return path.join(tmpDir, jobId);
+}
 
 // Job tracking (in-memory - not serverless-compatible)
 // TODO: Replace with Redis/DynamoDB
@@ -599,6 +658,14 @@ logger.info({
  */
 
 // Middleware
+// Refuse state-changing requests from other origins before any body is parsed (CSRF: a cross-site
+// form POST to /job would otherwise eval its transformCode here).
+app.use((req, res, next) => {
+	if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && isCrossOriginBrowserRequest(req)) {
+		return res.status(403).json({ success: false, error: "Cross-origin request refused" });
+	}
+	next();
+});
 app.use(express.json({ limit: "2000mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2000mb" }));
 
@@ -752,7 +819,7 @@ app.post("/job", upload.array("files"), handleMulterError, async (req, res) => {
 	// Extract parameters for logging
 	const logParams = {
 		credentials: req.body.credentials ? "provided" : "missing",
-		options: req.body.options ? JSON.parse(req.body.options || "{}") : {},
+		options: req.body.options ? redactSecrets(JSON.parse(req.body.options || "{}")) : {},
 		transformCode: req.body.transformCode ? "provided" : "none",
 		cloudPaths: req.body.cloudPaths ? JSON.parse(req.body.cloudPaths || "[]") : null,
 		fileCount: req.files ? req.files.length : 0,
@@ -953,11 +1020,10 @@ app.post("/job", upload.array("files"), handleMulterError, async (req, res) => {
 			if (req.files && req.files.length > 0) {
 				for (const file of req.files) {
 					try {
-						// Don't clean up GCS credentials file immediately - it might still be needed
-						if (file.fieldname !== "gcsCredentials") {
-							fs.unlinkSync(file.path);
-							jobLogger.debug({ filePath: file.path }, "temp file cleaned");
-						}
+						// The job has finished (awaited above), so the uploaded GCS service-account key
+						// goes too. It used to stay in tmpDir until the next server start.
+						fs.unlinkSync(file.path);
+						jobLogger.debug({ filePath: file.path }, "temp file cleaned");
 					} catch (cleanupError) {
 						jobLogger.warn({ err: cleanupError, filePath: file.path }, "temp cleanup failed");
 					}
@@ -1385,7 +1451,14 @@ app.post("/snowcat/request", async (req, res) => {
 		// Remove jobType from config (not part of Snowcat API)
 		delete jobConfig.jobType;
 
-		logger.info({ jobConfig, jobType }, "snowcat request");
+		// jobType becomes a URL path segment on the Snowcat service, which this server calls with its
+		// own identity: allow a plain segment only (no "/", "..", "?" or "#").
+		if (typeof jobType !== 'string' || !/^[a-z][a-z0-9_-]*$/i.test(jobType)) {
+			return res.status(400).json({ success: false, error: "Invalid jobType" });
+		}
+
+		// jobConfig carries mp_secret / mp_pass / mp_token: never log it raw
+		logger.info({ jobConfig: redactSecrets(jobConfig), jobType }, "snowcat request");
 
 		// Validate required fields
 		if (!jobConfig.cloud_path) {
@@ -1880,9 +1953,9 @@ app.get("/download/:jobId/:filename", (req, res) => {
 		const filename = req.params.filename;
 
 		// Job temp directory
-		const jobTmpDir = path.join(tmpDir, jobId);
+		const jobTmpDir = jobTmpDirFor(jobId);
 
-		if (!fs.existsSync(jobTmpDir)) {
+		if (!jobTmpDir || !fs.existsSync(jobTmpDir)) {
 			return res.status(404).json({
 				success: false,
 				error: `Export files not found for job ${jobId}. The files may have been cleaned up or the export may not have completed successfully.`
@@ -1973,9 +2046,9 @@ app.get("/download/:jobId", (req, res) => {
 		const filename = undefined; // No filename specified
 
 		// Job temp directory
-		const jobTmpDir = path.join(tmpDir, jobId);
+		const jobTmpDir = jobTmpDirFor(jobId);
 
-		if (!fs.existsSync(jobTmpDir)) {
+		if (!jobTmpDir || !fs.existsSync(jobTmpDir)) {
 			return res.status(404).json({
 				success: false,
 				error: `Export files not found for job ${jobId}. The files may have been cleaned up or the export may not have completed successfully.`
@@ -2093,8 +2166,8 @@ app.delete("/job/:jobId", (req, res) => {
 	activeJobs.delete(jobId);
 
 	// Clean up any temporary files for this job
-	const jobTmpDir = path.join(tmpDir, jobId);
-	if (fs.existsSync(jobTmpDir)) {
+	const jobTmpDir = jobTmpDirFor(jobId);
+	if (jobTmpDir && fs.existsSync(jobTmpDir)) {
 		try {
 			fs.rmSync(jobTmpDir, { recursive: true, force: true });
 			logger.debug({ jobId }, "job temp dir cleaned");
@@ -2127,8 +2200,8 @@ function cleanupOldJobs() {
 			cleanedJobs++;
 
 			// Clean up associated temp files
-			const jobTmpDir = path.join(tmpDir, jobId);
-			if (fs.existsSync(jobTmpDir)) {
+			const jobTmpDir = jobTmpDirFor(jobId);
+			if (jobTmpDir && fs.existsSync(jobTmpDir)) {
 				try {
 					fs.rmSync(jobTmpDir, { recursive: true, force: true });
 					cleanedFiles++;
@@ -2363,6 +2436,10 @@ function installCrashAlerts() {
 function startUI(options = {}) {
 	installCrashAlerts();
 	const serverPort = options.port || port;
+	// Loopback by default: the UI evals transformCode, so it must not be reachable from the network
+	// unless asked. Containers (Dockerfile sets NODE_ENV=production; Cloud Run sets K_SERVICE) need
+	// all interfaces. Set HOST to override.
+	const serverHost = options.host || process.env.HOST || (NODE_ENV === "production" || process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1");
 	const { version } = require("../package.json");
 
 	// ASCII Art Logo (same as CLI)
@@ -2376,7 +2453,7 @@ _  _ _ _  _ ___  ____ _  _ ____ _       _ _  _ ___  ____ ____ ___
 \tby AK (ak@mixpanel.com)`;
 
 	return new Promise((resolve, reject) => {
-		server.listen(serverPort, err => {
+		server.listen(serverPort, serverHost, err => {
 			if (err) {
 				reject(err);
 			} else {
@@ -2387,7 +2464,7 @@ _  _ _ _  _ ___  ____ _  _ ____ _       _ _  _ ___  ____ ____ ___
 					console.log(`\n🚀 UI running at http://localhost:${serverPort}\n\n`);
 					// console.log(`\t-webSocket server alive\n\n`);
 				}
-				logger.info({ port: serverPort }, "server alive");
+				logger.info({ port: serverPort, host: serverHost }, "server alive");
 				resolve(server);
 			}
 		});
@@ -2395,7 +2472,7 @@ _  _ _ _  _ ___  ____ _  _ ____ _       _ _  _ ___  ____ ____ ___
 }
 
 // Export for CLI usage
-module.exports = { app, startUI };
+module.exports = { app, startUI, redactSecrets };
 
 // If run directly
 if (require.main === module) {

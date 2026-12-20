@@ -1,5 +1,43 @@
 # Changelog
 
+## 3.8.0
+
+Security release. Library API and Node engine (`>=20.20.0`) are unchanged.
+
+### Security
+
+- **stream-json 1.x → 3.9.0.** Fixes GHSA-mjw6-4jj6-33hc (Assembler prototype pollution),
+  GHSA-hqr4-qq8f-hg3x (JSONC rescan DoS) and GHSA-528h-pc64-c93x (filter DoS). stream-json 3 is
+  ESM-only. `components/json-array.js` loads it on first use of a JSON-array input (Node
+  `require(esm)`), so `require('mixpanel-import')` still loads no ESM. The JSONL parser no longer
+  uses stream-json at all.
+- **Web UI: cross-origin requests refused.** A page on another origin could POST to `/job` or open
+  the WebSocket and send `transformCode`, which the server evals. Non-GET requests and WebSocket
+  handshakes that a browser sends from another origin now get 403.
+- **Web UI: job-id path traversal.** `GET /download/:jobId`, `DELETE /job/:jobId` and the expired-job
+  sweep joined the client's `jobId` into a temp path. `..%2F` could read a file outside the temp
+  dir and then delete that directory recursively. Job ids must now match `job-<ms>-<base36>` or
+  `export-<ms>-<base36>`.
+- **Web UI listens on `127.0.0.1` by default.** It bound every interface. Set `HOST` to change it.
+  `NODE_ENV=production` or Cloud Run (`K_SERVICE`) still bind `0.0.0.0`.
+  **Behaviour change** for anyone who opened a local UI from another machine.
+- **Secrets kept out of logs.** `/snowcat/request` logged the request body with `mp_secret`,
+  `mp_pass` and `mp_token`; `/job` logged its options. Both are redacted. `JobConfig` auth errors
+  printed the whole job (secret, pass, token, S3 secret) to stderr; they now print credential
+  field names only.
+- **Web UI: uploaded GCS key deleted.** The legacy `/job` route left the uploaded service-account
+  key in the temp dir after the job.
+- **Web UI: Snowcat `jobType` must be a plain path segment.**
+- Dependency fixes: `undici` ^7.30.5, `ws` ^8.23.4, `multer` ^2.5.0, `express` ^5.3.0; lockfile
+  updates for `@grpc/grpc-js`, `protobufjs`, `fast-xml-parser`, `qs`, `proxy-addr`,
+  `body-parser`. `npm audit --omit=dev` reports 0 vulnerabilities.
+
+### Changed
+
+- `components/parsers.js` exports `jsonArrayParser` in place of `StreamArray` (internal module).
+- Removed the unused `ak-fetch` dependency (it pulled a second `undici`, 6.x, into every install).
+- Dev: Jest 29 → 30 (needed to load ESM deps); removed the unused `make-mp-data` dev dependency.
+
 ## 3.7.5
 
 Security cleanup. No library behavior changed.

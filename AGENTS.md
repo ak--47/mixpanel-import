@@ -5,7 +5,8 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 ## Important Instructions
 
 - **Tests: run them freely, but know what you're running.** `npm test` is Jest in **watch mode**
-  (it never exits — use `npx jest <path> --watchAll=false` for one-shot runs). Some suites make
+  (it never exits — use `node --experimental-vm-modules node_modules/jest/bin/jest.js <path> --watchAll=false`
+for one-shot runs; plain `npx jest` cannot load ESM-only deps such as stream-json 3 and hyparquet). Some suites make
   **live network calls** and can be slow or flaky: `tests/int.optional.test.js` and
   `tests/sanity.test.js` take a long time, and anything hitting the export APIs is subject to
   rate limits (60 req/hr). Old fixture data (>5 years) can also age out of API time bounds.
@@ -72,6 +73,7 @@ Deeper references, kept out of this file on purpose:
 | `components/mixpanel-noise.json` | The `filterMixpanelNoise` key list; must stay byte-identical with snowcat's Go worker copy |
 | `components/constants.js` | Shared constants; no internal `require`s (avoids cycles) |
 | `components/jsonl.js`, `logs.js`, `meta.js`, `fakeData.js` | JSONL helpers, logger config, project metadata, test-data generator |
+| `components/json-array.js` | Lazy loader for ESM-only stream-json 3 (`StreamArray`); keep it lazy so `require('mixpanel-import')` never loads ESM |
 | `vendor/` | Source-platform transforms: amplitude, ga4, heap, june, mixpanel, mparticle, posthog |
 | `ui/` | Express + `ws` server and static front-end |
 

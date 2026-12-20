@@ -991,12 +991,12 @@ class Job {
 		// For exports, we need either secret or service account
 		const isExport = this.type && this.type.includes('export');
 		if (isExport) {
-			console.error('Export operations require either an API secret or service account credentials!', { config: this.report() });
+			console.error('Export operations require either an API secret or service account credentials!', this.authDiagnostics());
 			throw new Error('Export operations require either an API secret or service account (acct + pass + project)');
 		}
 
 		// Generic error for other cases
-		console.error('No valid authentication provided!', { config: this.report() });
+		console.error('No valid authentication provided!', this.authDiagnostics());
 		throw new Error('No valid authentication method found');
 	}
 
@@ -1112,6 +1112,17 @@ class Job {
 		// Use u.bytesHuman to format the rate nicely
 		return u.bytesHuman(bytesPerSecond) + '/s';
 	}
+	/**
+	 * What to print when auth setup fails: names of the credential fields that are set, never their values.
+	 * (Printing the whole job here used to put secrets, tokens and S3 keys in stderr and Cloud Logging.)
+	 * @returns {{ recordType: string, credentialsProvided: string[] }}
+	 */
+	authDiagnostics() {
+		const fields = ['acct', 'pass', 'project', 'secret', 'token', 'bearer', 'secondToken', 'groupKey', 'lookupTableId'];
+		// @ts-ignore
+		return { recordType: this.recordType, credentialsProvided: fields.filter(f => Boolean(this[f])) };
+	}
+
 	/**
 	 * summary of the results of an import
 	 * @param {boolean} includeResponses - should `errors` and `responses` be included in summary
