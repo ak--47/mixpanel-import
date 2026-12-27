@@ -24,6 +24,7 @@ Deeper references, kept out of this file on purpose:
 
 - [docs/performance.md](docs/performance.md) — memory/throughput model, BufferQueue, cloud resilience, v3.1.0 refactor history
 - [docs/web-ui.md](docs/web-ui.md) — UI routes, HTTP endpoints, WebSocket protocol, logging, deploy
+- [docs/internal/success-metrics.md](docs/internal/success-metrics.md) — what the web UI measures (kept in a subfolder so npm does not publish it)
 - [docs/websocket-hybrid-pattern.md](docs/websocket-hybrid-pattern.md) — why jobs run over the socket on Cloud Run
 - [README.md](README.md) — user-facing docs: data sources, gzip, cloud storage, full options reference
 - [CHANGELOG.md](CHANGELOG.md) — release history (currently back to 3.3.2)
