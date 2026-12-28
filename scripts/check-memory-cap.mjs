@@ -28,15 +28,28 @@ let verbose = false;
 let start = '.';
 let startSet = false;
 for (const arg of process.argv.slice(2)) {
-  if (arg === '--verbose') verbose = true;
-  else if (arg.startsWith('-')) usage(`unknown option: ${arg}`);
-  else if (startSet) usage(`too many arguments: ${arg}`);
-  else {
+  if (arg === '--verbose') {
+    verbose = true;
+  } else if (arg.startsWith('-')) {
+    usage(`unknown option: ${arg}`);
+  } else if (startSet) {
+    usage(`too many arguments: ${arg}`);
+  } else {
     start = arg;
     startSet = true;
   }
 }
-if (!fs.existsSync(start) || !fs.statSync(start).isDirectory()) usage(`not a directory: ${start}`);
+if (!fs.existsSync(start) || !fs.statSync(start).isDirectory()) {
+  usage(`not a directory: ${start}`);
+}
+
+// The default sort order (UTF-16 code units), written out for the linters.
+function byCodeUnit(a, b) {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
+}
 
 function gitRoot(dir) {
   try {
@@ -62,15 +75,20 @@ function listFromGit(root) {
   const seen = new Set();
   const files = [];
   for (const rel of out.split('\0')) {
-    if (!rel || seen.has(rel)) continue;
+    if (!rel || seen.has(rel)) {
+      continue;
+    }
     seen.add(rel);
-    if (path.posix.basename(rel) !== 'MEMORY.md') continue;
-    if (hasArchivePart(rel)) continue;
+    if (path.posix.basename(rel) !== 'MEMORY.md' || hasArchivePart(rel)) {
+      continue;
+    }
     // A tracked file deleted from the work tree is still listed by git.
-    if (!fs.existsSync(path.join(root, rel))) continue;
+    if (!fs.existsSync(path.join(root, rel))) {
+      continue;
+    }
     files.push(rel);
   }
-  return files.sort();
+  return files.sort(byCodeUnit);
 }
 
 function listFromWalk(root) {
@@ -80,14 +98,16 @@ function listFromWalk(root) {
     for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
       const childRel = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) walk(childRel);
+        if (!SKIP_DIRS.has(entry.name)) {
+          walk(childRel);
+        }
       } else if (entry.isFile() && entry.name === 'MEMORY.md') {
         files.push(childRel);
       }
     }
   };
   walk('');
-  return files.sort();
+  return files.sort(byCodeUnit);
 }
 
 function countWords(text) {
@@ -98,7 +118,9 @@ function countWords(text) {
 function capFor(rel, text) {
   const firstLine = text.split('\n', 1)[0].replace(/\r$/, '');
   const match = MARKER.exec(firstLine);
-  if (match) return Number(match[1]);
+  if (match) {
+    return Number(match[1]);
+  }
   return rel === 'MEMORY.md' ? ROOT_CAP : NESTED_CAP;
 }
 
@@ -114,11 +136,11 @@ for (const rel of files) {
   if (words > cap) {
     over += 1;
     const dir = path.posix.dirname(rel);
-    console.log(
-      `${rel}: ${words} words, cap ${cap}. Sweep the oldest whole entries into ${dir}/memory-archive/YYYY-MM.md (see the Memory section of the repo instructions).`,
+    process.stdout.write(
+      `${rel}: ${words} words, cap ${cap}. Sweep the oldest whole entries into ${dir}/memory-archive/YYYY-MM.md (see the Memory section of the repo instructions).\n`,
     );
   } else if (verbose) {
-    console.log(`${rel}: ${words} words, cap ${cap}. OK.`);
+    process.stdout.write(`${rel}: ${words} words, cap ${cap}. OK.\n`);
   }
 }
 process.exit(over > 0 ? 1 : 0);

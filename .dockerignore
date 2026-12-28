@@ -50,9 +50,14 @@ tests/
 testData/
 benchmarks/
 
-# Documentation
-README.md
+# Documentation and agent files (the service reads none of them)
+*.md
 docs/
+plans/
+memory-archive/
+.claude/
+.agents/
+.ak-repo-setup.json
 
 # Development files
 .editorconfig
