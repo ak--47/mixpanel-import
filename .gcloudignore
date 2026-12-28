@@ -24,6 +24,12 @@ nodemon.json
 .env*
 !.env.example
 
+# Local credentials and keys (tests/cloud.test.js uses credentials.json). Never upload them.
+credentials.json
+service-account*.json
+*-key.json
+*.pem
+
 # IDE files
 .vscode/
 .idea/
