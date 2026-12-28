@@ -49,11 +49,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Documentation (not needed for runtime)
-README.md
-docs/
-*.md
-!CLAUDE.md
+# Documentation and agent files (the service reads none of them)
+/*.md
+/docs/
+/plans/
+/memory-archive/
+/.claude/
+/.agents/
+/.ak-repo-setup.json
 
 # Development scripts
 scratch.js

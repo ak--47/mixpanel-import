@@ -2,8 +2,8 @@
 # oxlint-on-edit: a PostToolUse hook. It lints each JS or TS file an agent just wrote, with the repo's oxlint
 # config. On an error it prints the findings to stderr and exits 2, so the agent sees them and fixes the cause.
 #
-# Source of truth: ak-scripts/hooks/oxlint-on-edit.sh. `sync_hooks` copies it into <repo>/.claude/hooks/.
-# Edit it there, not in a repo. ak-scripts/hooks/README.md has the portable hook rules it follows:
+# Source of truth: ak-repo-setup/templates/hooks/oxlint-on-edit.sh. scripts/guardrails.sh copies it into
+# <repo>/.claude/hooks/. Edit it there, not in a repo. templates/hooks/README.md has the portable hook rules it follows:
 #   - It finds the repo from its own path. Only Claude Code sets $CLAUDE_PROJECT_DIR.
 #   - It picks the edit tools itself, because VS Code ignores the settings "matcher".
 #   - It reads both payload shapes: tool_name + tool_input (Claude, snake_case) and toolName + toolArgs (Copilot).

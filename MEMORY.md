@@ -1,13 +1,20 @@
 # MEMORY
 
-Running log of shipped work + decisions. Newest first. Update every
-session: what shipped, what was decided, what broke and how it was
-fixed.
+Why this repo is the way it is. Git has what changed; never repeat it here. Newest first in each section. The rules
+are in the Memory section of `AGENTS.md`.
 
-## decisions
+Entry shape: `- <yyyy-mm-dd>: <what was decided or learned>. Why: <the reason>. Rejected: <what, and why not>.`
 
-## shipped
+## Decisions
 
-- 2026-12-26: recorded what the web UI measures, docs only. Detail: docs/internal/success-metrics.md.
-- 2026-12-19: v3.8.0 security audit (not published). stream-json 3.9.0 loaded lazily (`components/json-array.js`); web UI origin check, job-id path guard, loopback bind, log redaction; Jest 30. Decided: stream-json stays lazy so CJS consumers never load ESM at require time. Detail: CHANGELOG 3.8.0, local `plans/security-audit-2026-12.md`.
-- 2026-12-18: started this file; `scripts/check-memory-cap.mjs` (cap 5,000 words) runs in `npm run validate`.
+- 2026-12-27: `plans/` stays out of git, and `MEMORY.md`, `TODO.md` and `memory-archive/` are in git. Why: AK's rule for
+  every public repo is "plans private, memory public".
+- 2026-12-19: stream-json 3 loads on first use, in `components/json-array.js`, never at require time. Why: it is ESM-only,
+  and `require('mixpanel-import')` must load no ESM for CommonJS users.
+
+## Learned
+
+- 2026-12-27: a root `.npmignore` does not override `files` in `package.json`. Seen: `.npmignore` lists `docs/`, and
+  `npm pack` still ships `docs/*.md`. So `files` alone decides what the package holds.
+
+Archive: [2026-12-before-v2.md](memory-archive/2026-12-before-v2.md)
