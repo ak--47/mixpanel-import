@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "plans": "untracked",
   "keep": {
     "docs/superpowers/specs/2026-05-13-got-vs-undici-benchmark-design.md": "public design doc, already in git; plans/ is not in git here"
