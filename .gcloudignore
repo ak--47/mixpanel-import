@@ -72,3 +72,6 @@ mixpanel-exports/
 
 # Cloud deployment files (not needed inside container)
 .gcloudignore
+
+# research/ is local only: sensitive data, raw files, scratch work (ak-repo-setup)
+/research/

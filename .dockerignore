@@ -85,3 +85,6 @@ node_modules/
 
 # Yarn Integrity file
 .yarn-integrity
+
+# research/ is local only: sensitive data, raw files, scratch work (ak-repo-setup)
+/research/

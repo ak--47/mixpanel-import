@@ -228,11 +228,11 @@ Jest, config in `jest.config.json`. `npm test` runs in watch mode.
 | `tests/sanity.test.js`, `jsdocTests.js` | Smoke tests and JSDoc examples |
 | `tests/int.optional.test.js` | Live-API integration — despite the name it matches `testMatch` and runs with the rest; needs a `.env` (format documented at the top of the file) |
 
-<!-- ak-repo-setup:plans v4 -->
+<!-- ak-repo-setup:plans v5 -->
 ## Plans
 
-Specs, plans, research notes and working context go in `plans/`, not in root files or an ad-hoc `docs/` folder. One file
-(`<yyyy-mm-dd>-<desc>.md`) or one folder per effort. Move it whole when its state changes.
+Specs and plans for work on this repo go in `plans/`, not in root files or an ad-hoc `docs/` folder. Research and raw material go in
+`research/`. One file (`<yyyy-mm-dd>-<desc>.md`) or one folder per effort. Move it whole when its state changes.
 
 - `plans/active/`: work in progress. Parked work stays here, with `Parked <yyyy-mm-dd>: waits for <what>` at the top.
 - `plans/completed/`: shipped. First move each open item to `TODO.md`: nobody reads a completed plan for work.
@@ -244,7 +244,18 @@ Specs, plans, research notes and working context go in `plans/`, not in root fil
 - `plans/` is local only (gitignored).
 <!-- /ak-repo-setup:plans -->
 
-<!-- ak-repo-setup:todo v4 -->
+<!-- ak-repo-setup:research v5 -->
+## Research
+
+`research/` at the repo root is local only: git ignores it, always. Make the folder when you need it.
+
+- **Put here:** anything sensitive (customer data, quotes, revenue, Slack or call text), raw files and exports, research notes, and scratch work.
+- **Keep out of git:** never `git add -f` a file from it, and never copy sensitive text from it into a commit, a PR, `MEMORY.md` or `TODO.md`.
+- Research that leads to work on this repo: write the plan in `plans/`, with no sensitive text.
+  Nothing tracked may depend on a file in `research/`: another clone does not have it.
+<!-- /ak-repo-setup:research -->
+
+<!-- ak-repo-setup:todo v5 -->
 ## TODO
 
 [TODO.md](TODO.md) holds small tasks for later: each fits in one session and needs no plan. Newest first, one
@@ -252,14 +263,15 @@ Specs, plans, research notes and working context go in `plans/`, not in root fil
 becomes a plan in `plans/active/`.
 <!-- /ak-repo-setup:todo -->
 
-<!-- ak-repo-setup:memory v4 -->
+<!-- ak-repo-setup:memory v5 -->
 ## Memory
 
 [MEMORY.md](MEMORY.md) says why this repo is the way it is. Git says what changed. Never write the same thing in both.
+For what shipped and when, read `git log`, merged PRs and releases, not `MEMORY.md`.
 
 - **Add** a decision and its reason (who made it, what was rejected), or something learned that the code does not show (a
   measured fact, an outside limit, a dead end). Never secrets or customer data.
-- **Never add** what shipped, files changed, versions, PR lists or test counts. Most commits need no entry.
+- **Never add** what shipped, a release, files changed, versions, PR lists or test counts. Most commits and releases need no entry.
 - **Read it** before you change behavior a past decision set. Never `@`-import it.
 - **A reversed decision**: add a new entry that says what it replaces. Move the old one to the archive.
 - **It archives itself** at 5,000 words: move whole entries word for word, oldest first, into
@@ -273,7 +285,7 @@ becomes a plan in `plans/active/`.
   links in them.
 - The cap check also runs in `npm run validate`.
 
-<!-- ak-repo-setup:guardrails v4 -->
+<!-- ak-repo-setup:guardrails v5 -->
 ## Guardrails
 
 - No AI attribution in any commit, tag, PR, issue or release: no Co-Authored-By trailer for an AI tool, no
